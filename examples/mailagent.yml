@@ -1,0 +1,28 @@
+# Example mailagent configuration
+# This is a minimal valid configuration for the mailagent project.
+# Never place real API keys or secrets in this file.
+
+providers:
+  imap:
+    name: imap
+    type: imap
+    enabled: true
+    config:
+      host: imap.example.com
+      port: 993
+      username: "%%USER%%"
+      password: "%%PASSWORD%%"
+
+defaults:
+  log_level: INFO
+
+inboxes:
+  inbox:
+    name: Primary Inbox
+    path: ./maildir
+    provider: imap
+    enabled: true
+
+settings:
+  timeout_seconds: 30
+  max_retries: 3
