@@ -3,15 +3,13 @@
 # Never place real API keys or secrets in this file.
 
 providers:
-  imap:
-    name: imap
-    type: imap
+  openai:
+    name: openai
+    type: openai-classification
     enabled: true
     config:
-      host: imap.example.com
-      port: 993
-      username: "%%USER%%"
-      password: "%%PASSWORD%%"
+      model: gpt-4o-mini
+      timeout: 30
 
 defaults:
   log_level: INFO
@@ -20,7 +18,7 @@ inboxes:
   inbox:
     name: Primary Inbox
     path: ./maildir
-    provider: imap
+    provider: openai
     enabled: true
 
 settings:

@@ -4,27 +4,31 @@ from __future__ import annotations
 
 import email
 import email.policy
+import logging
 import re
-from email.utils import parsedate_to_datetime, parseaddr
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
+from email.utils import parseaddr, parsedate_to_datetime
 
 from .models import AttachmentMetadata, ParsedEmail
+
+logger = logging.getLogger(__name__)
 
 
 def _decode_filename(s: str) -> str:
     """Decode MIME filename, falling back to raw string."""
     try:
         import email.utils
+
         result = email.utils.decode_rfc2231(s)
         if result and len(result) >= 3:
             return result[2]  # The filename is the third element
-    except Exception:
-        pass
+    except Exception as exc:  # noqa: BLE001
+        # ruff: disable=BLE001,S110
+        logger.debug("Failed to decode filename: %s", exc)
     return s
 
 
-def _normalize_message_id(value: Optional[str]) -> Optional[str]:
+def _normalize_message_id(value: str | None) -> str | None:
     """Normalize a Message-ID by removing surrounding whitespace and angle brackets."""
     if value is None:
         return None
@@ -65,32 +69,34 @@ def _parse_addresses(header_value: str) -> list[str]:
         parsed = parseaddr(header_value)
         if parsed[1]:
             addresses.append(parsed[1])
-    except Exception:
-        if header_value.strip():
-            addresses.append(header_value.strip())
+    except Exception as exc:
+        logger.debug("Failed to parse addresses from: %s", header_value, exc_info=exc)
+    if not addresses and header_value.strip():
+        addresses.append(header_value.strip())
     return addresses
 
 
 def _normalize_address(addr: str) -> str:
     """Normalize a single email address to a consistent representation."""
-    name, address = parseaddr(addr)
+    _name, address = parseaddr(addr)
     if address:
-        local, domain = (address.split("@", 1) if "@" in address else (address, ""))
+        local, domain = address.split("@", 1) if "@" in address else (address, "")
         domain = domain.lower()
         address = f"{local}@{domain}"
     return address or addr
 
 
-def _parse_date(raw: Optional[str]) -> Optional[datetime]:
+def _parse_date(raw: str | None) -> datetime | None:
     """Parse an email date string into a timezone-aware datetime."""
     if not raw:
         return None
     try:
         dt = parsedate_to_datetime(raw)
         if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
+            dt = dt.replace(tzinfo=UTC)
         return dt
-    except (ValueError, OverflowError):
+    except (ValueError, OverflowError) as exc:
+        logger.debug("Failed to parse date: %s", raw, exc_info=exc)
         return None
 
 
@@ -127,7 +133,10 @@ def _extract_attachments(msg) -> list[AttachmentMetadata]:
             content_type = part.get_content_type()
 
             # Create a key for deduplication
-            attach_key = (filename.lower().strip(), content_type.lower() if content_type else "")
+            attach_key = (
+                filename.lower().strip(),
+                content_type.lower() if content_type else "",
+            )
             if attach_key in seen:
                 continue
             seen.add(attach_key)
@@ -143,19 +152,19 @@ def _extract_attachments(msg) -> list[AttachmentMetadata]:
                     size_bytes=size_bytes,
                 )
             )
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Unexpected error extracting attachments: %s", exc, exc_info=exc)
     return attachments
 
 
-def _extract_body(msg) -> tuple[Optional[str], Optional[str]]:
+def _extract_body(msg) -> tuple[str | None, str | None]:
     """Extract text and HTML body from a message.
 
     Uses walk() to handle nested multipart structures.
     Ignores attachments when extracting body.
     """
-    text_body: Optional[str] = None
-    html_body: Optional[str] = None
+    text_body: str | None = None
+    html_body: str | None = None
 
     try:
         for part in msg.walk():
@@ -175,22 +184,27 @@ def _extract_body(msg) -> tuple[Optional[str], Optional[str]]:
             if charset:
                 try:
                     decoded = payload.decode(charset, errors="replace")
-                except Exception:
+                except Exception as exc:  # noqa: BLE001
+                    # ruff: disable=BLE001,S110
+                    logger.debug(
+                        "Failed to decode payload with charset %s: %s", charset, exc
+                    )
                     decoded = payload.decode("utf-8", errors="replace")
             else:
                 try:
                     decoded = payload.decode("utf-8", errors="replace")
-                except Exception:
+                except Exception as exc:  # noqa: BLE001
+                    # ruff: disable=BLE001,S110
+                    logger.debug("Failed to decode payload: %s", exc)
                     continue
 
             if content_type == "text/plain":
                 if text_body is None:
                     text_body = decoded
-            elif content_type == "text/html":
-                if html_body is None:
-                    html_body = decoded
-    except Exception:
-        pass
+            elif content_type == "text/html" and html_body is None:
+                html_body = decoded
+    except Exception as exc:
+        logger.warning("Unexpected error extracting body: %s", exc, exc_info=exc)
 
     return text_body, html_body
 
@@ -241,8 +255,8 @@ def parse_email(raw: bytes) -> ParsedEmail:
 
     # --- Sender and Sender Name ---
     sender_raw = msg.get("Sender")
-    sender: Optional[str] = None
-    sender_name: Optional[str] = None
+    sender: str | None = None
+    sender_name: str | None = None
     if sender_raw:
         addr = parseaddr(sender_raw)
         if addr[1]:
@@ -279,7 +293,11 @@ def parse_email(raw: bytes) -> ParsedEmail:
                 if charset:
                     try:
                         decoded = payload.decode(charset, errors="replace")
-                    except Exception:
+                    except Exception as exc:  # noqa: BLE001
+                        # ruff: disable=BLE001,S110
+                        logger.debug(
+                            "Failed to decode payload with charset %s: %s", charset, exc
+                        )
                         decoded = payload.decode("utf-8", errors="replace")
                 else:
                     decoded = payload.decode("utf-8", errors="replace")
@@ -288,8 +306,11 @@ def parse_email(raw: bytes) -> ParsedEmail:
                     text_body = decoded if text_body is None else text_body
                 elif content_type == "text/html" or not content_type:
                     html_body = decoded if html_body is None else html_body
-            except Exception:
-                pass
+            except Exception as exc:  # noqa: BLE001
+                # ruff: disable=BLE001,S110
+                logger.warning(
+                    "Failed to extract body from non-multipart email: %s", exc
+                )
 
     return ParsedEmail(
         message_id=message_id,

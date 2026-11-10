@@ -1,10 +1,9 @@
 """Deterministic email normalization helpers."""
 
 from __future__ import annotations
+
 import email
 from email.utils import parseaddr
-
-from .models import ParsedEmail
 
 
 def normalize_message_id(value: str | None) -> str | None:
@@ -40,9 +39,9 @@ def normalize_address(addr: str) -> str:
     Returns:
         Normalized address with lowercased domain.
     """
-    name, address = parseaddr(addr)
+    _name, address = parseaddr(addr)
     if address:
-        local, domain = (address.split("@", 1) if "@" in address else (address, ""))
+        local, domain = address.split("@", 1) if "@" in address else (address, "")
         domain = domain.lower()
         address = f"{local}@{domain}"
     return address or addr

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from mailagent.email.models import AttachmentMetadata, ParsedEmail
 from mailagent.email.parser import parse_email
-from mailagent.email.models import ParsedEmail, AttachmentMetadata
 
 
 # Fixtures
@@ -93,7 +93,10 @@ class TestParser:
         """Test parsing an HTML-only email."""
         email_data = parse_email(html_only_email)
         assert isinstance(email_data, ParsedEmail)
-        assert email_data.text_body.strip() == "<html><body><p>This is an HTML-only email.</p></body></html>"
+        assert (
+            email_data.text_body.strip()
+            == "<html><body><p>This is an HTML-only email.</p></body></html>"
+        )
         assert email_data.html_body is None
 
     def test_multipart_alternative(self, multipart_alt_email):
@@ -101,7 +104,10 @@ class TestParser:
         email_data = parse_email(multipart_alt_email)
         assert isinstance(email_data, ParsedEmail)
         assert email_data.text_body.strip() == "This is the plain text body."
-        assert email_data.html_body.strip() == "<html><body><p>This is the <b>HTML</b> body.</p></body></html>"
+        assert (
+            email_data.html_body.strip()
+            == "<html><body><p>This is the <b>HTML</b> body.</p></body></html>"
+        )
 
     def test_email_with_attachment(self, with_attachment_email):
         """Test parsing an email with an attachment."""
@@ -119,7 +125,10 @@ class TestParser:
         email_data = parse_email(nested_multipart_email)
         assert isinstance(email_data, ParsedEmail)
         assert email_data.text_body.strip() == "Plain text part."
-        assert email_data.html_body.strip() == "<html><body><p>HTML content</p></body></html>"
+        assert (
+            email_data.html_body.strip()
+            == "<html><body><p>HTML content</p></body></html>"
+        )
         assert len(email_data.attachments) == 1
         attachment = email_data.attachments[0]
         assert attachment.filename == "photo.jpg"

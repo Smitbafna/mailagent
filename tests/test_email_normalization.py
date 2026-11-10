@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import pytest
-
 from mailagent.email.normalization import (
-    normalize_message_id,
-    normalize_address,
-    normalize_subject,
     extract_reply_prefix,
+    normalize_address,
+    normalize_message_id,
+    normalize_subject,
     strip_reply_prefixes,
 )
 

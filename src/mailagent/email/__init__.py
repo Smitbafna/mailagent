@@ -19,6 +19,6 @@ __all__ = [
     "normalize_address",
     "normalize_message_id",
     "normalize_subject",
-    "strip_reply_prefixes",
     "parse_email",
+    "strip_reply_prefixes",
 ]
