@@ -1,0 +1,39 @@
+providers:
+  openai:
+    name: openai
+    type: openai-classification
+    enabled: true
+    config:
+      model: gpt-4o-mini
+      timeout: 30
+
+defaults:
+  log_level: INFO
+
+inboxes:
+  personal:
+    name: Personal Inbox
+    path: ./maildir
+    provider: openai
+    enabled: true
+    workflows:
+      - name: urgent-work
+        enabled: true
+        conditions:
+          all:
+            - category: work
+            - urgency: high
+            - requires_reply: true
+        actions:
+          - type: notify
+
+      - name: newsletters
+        conditions:
+          all:
+            - category: newsletter
+        actions:
+          - type: ignore
+
+settings:
+  timeout_seconds: 30
+  max_retries: 3

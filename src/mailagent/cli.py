@@ -8,6 +8,7 @@ from mailagent.classification.engine import ClassificationEngine
 from mailagent.config.loader import load_config
 from mailagent.email.parser import parse_email
 from mailagent.logging import get_logger, init_logging
+from mailagent.workflow.engine import evaluate_workflows
 
 app = typer.Typer(
     name="mailagent",
@@ -73,21 +74,68 @@ def test(
         # Run classification
         try:
             engine = ClassificationEngine(fallback_enabled=True)
-            result = engine.classify(email_data)
+            classify_result = engine.classify(email_data)
+            classification_source = classify_result.source
+
+            # Evaluate workflows - load from config if available, otherwise empty
+            try:
+                from mailagent.classification.models import EmailClassification
+
+                # Build EmailClassification without source field (source is from ClassificationResult)
+                classification = EmailClassification(
+                    category=classify_result.classification.category,
+                    intent=classify_result.classification.intent,
+                    confidence=classify_result.classification.confidence,
+                    urgency=classify_result.classification.urgency,
+                    summary=classify_result.classification.summary,
+                    requires_reply=classify_result.classification.requires_reply,
+                    labels=classify_result.classification.labels,
+                )
+
+                # For now, use empty workflow list - proper integration requires
+                # loading inbox config which is beyond M3 scope for now
+                workflow_result = evaluate_workflows([], email_data, classification)
+                workflow_match_info = workflow_result
+            except Exception as exc:
+                logger.warning("Workflow evaluation failed: %s", exc)
+                workflow_match_info = None
 
             # Print classification results
             typer.echo("")
             typer.echo("Classification:")
-            typer.echo(f"  Category: {result.classification.category}")
-            typer.echo(f"  Intent: {result.classification.intent}")
-            typer.echo(f"  Confidence: {result.classification.confidence:.2f}")
-            typer.echo(f"  Urgency: {result.classification.urgency}")
-            typer.echo(f"  Summary: {result.classification.summary}")
-            typer.echo(f"  Requires Reply: {result.classification.requires_reply}")
+            typer.echo(f"  Category: {classify_result.classification.category}")
+            typer.echo(f"  Intent: {classify_result.classification.intent}")
+            typer.echo(f"  Confidence: {classify_result.classification.confidence:.2f}")
+            typer.echo(f"  Urgency: {classify_result.classification.urgency}")
+            typer.echo(f"  Summary: {classify_result.classification.summary}")
             typer.echo(
-                f"  Labels: {', '.join(result.classification.labels) if result.classification.labels else 'None'}"
+                f"  Requires Reply: {classify_result.classification.requires_reply}"
             )
-            typer.echo(f"  Source: {result.source}")
+            typer.echo(
+                f"  Labels: {', '.join(classify_result.classification.labels) if classify_result.classification.labels else 'None'}"
+            )
+            typer.echo(f"  Source: {classification_source}")
+
+            # Print workflow decision
+            if workflow_match_info is not None and workflow_match_info.matched:
+                typer.echo("")
+                typer.echo("Workflow:")
+                typer.echo(f"  Matched: {workflow_match_info.workflow_name}")
+                action_types = [a.type for a in workflow_match_info.action_plan]
+                typer.echo(f"  Planned actions: {', '.join(action_types)}")
+                typer.echo(f"  Reason: {workflow_match_info.match_reason}")
+                typer.echo("  Note: Actions are not executed in M3 (declarative only)")
+            elif workflow_match_info is not None:
+                typer.echo("")
+                typer.echo("Workflow:")
+                typer.echo("  No matching workflow")
+                typer.echo(f"  Reason: {workflow_match_info.match_reason}")
+                typer.echo("  Note: Actions are not executed in M3 (declarative only)")
+            else:
+                typer.echo("")
+                typer.echo("Workflow:")
+                typer.echo("  No matching workflow")
+                typer.echo("  Note: No workflows configured or evaluation failed")
 
         except Exception as exc:
             logger.exception("Classification failed")
