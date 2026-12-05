@@ -1,0 +1,13 @@
+From: Original Sender <original@example.com>
+To: Discussion List <list@example.com>
+Cc: Someone <someone@example.com>
+Subject: Thread discussion
+Date: Mon, 01 Jan 2024 12:00:00 +0000
+Message-ID: <thread1@example.com>
+In-Reply-To: <thread0@example.com>
+References: <thread0@example.com>  <thread2@example.com>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+Starting the discussion.

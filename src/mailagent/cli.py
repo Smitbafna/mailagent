@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import typer
-import yaml
-from typer import Option
+import sys
 
 from mailagent.config.loader import load_config
 from mailagent.logging import get_logger, init_logging
+from mailagent.email.parser import parse_email
 
 app = typer.Typer(
     name="mailagent",
@@ -18,8 +18,65 @@ logger = get_logger(__name__)
 
 
 @app.command()
+def test(
+    path: str = typer.Argument(..., help="Path to the .eml file to test"),
+) -> None:
+    """Test command: read and parse an EML file.
+
+    Args:
+        path: Path to the .eml file to test.
+
+    Raises:
+        typer.Exit: With non-zero code if file is unreadable or parsing fails.
+    """
+    try:
+        # Read the EML file
+        try:
+            with open(path, "rb") as f:
+                raw = f.read()
+        except (FileNotFoundError, IOError) as exc:
+            logger.error("Failed to read email file", extra={"path": path})
+            typer.echo(f"Error: Failed to read file: {exc}", err=True)
+            raise typer.Exit(code=1) from exc
+
+        # Parse the email
+        try:
+            email_data = parse_email(raw)
+        except ValueError as exc:
+            logger.error("Failed to parse email", extra={"path": path})
+            typer.echo(f"Error: Failed to parse email: {exc}", err=True)
+            raise typer.Exit(code=1) from exc
+
+        # Print human-readable summary
+        typer.echo(f"From: {email_data.sender or 'Unknown'}")
+        if email_data.sender_name:
+            typer.echo(f"Sender Name: {email_data.sender_name}")
+        typer.echo(f"To: {', '.join(email_data.to) if email_data.to else 'None'}")
+        typer.echo(f"CC: {', '.join(email_data.cc) if email_data.cc else 'None'}")
+        typer.echo(f"Subject: {email_data.subject}")
+        typer.echo(f"Date: {email_data.date}")
+        typer.echo("-" * 40)
+
+        # Body preview
+        if email_data.text_body:
+            typer.echo(f"Text Body: {email_data.text_body[:100]}{'...' if len(email_data.text_body) > 100 else ''}")
+        if email_data.html_body:
+            typer.echo(f"HTML Body: {email_data.html_body[:100]}{'...' if len(email_data.html_body) > 100 else ''}")
+
+        # Attachment count
+        typer.echo(f"Attachment count: {len(email_data.attachments)}")
+
+    except typer.Exit:
+        raise
+    except Exception as exc:
+        logger.exception("Unexpected error during email testing")
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+
+@app.command()
 def validate(
-    c: str = Option(
+    c: str = typer.Option(
         ..., "--config", "-c", help="Path to configuration file to validate"
     ),
 ) -> None:
@@ -31,27 +88,15 @@ def validate(
     logger.info("Validating configuration file", extra={"config_path": c})
     try:
         load_config(c)
-        logger.info("Configuration validated successfully")
         typer.echo(f"Configuration is valid: {c}")
     except FileNotFoundError as exc:
         logger.exception("Configuration file not found")
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
-    except yaml.YAMLError as exc:
-        logger.exception("Invalid YAML in configuration")
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
-    except ValueError as exc:
+    except Exception as exc:
         logger.exception("Configuration validation failed")
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
-
-
-@app.command()
-def help_command() -> None:
-    """Show help message and exit."""
-    typer.echo("Mailagent - LLM-powered email automation agent")
-    typer.echo("Use `mailagent --help` for available commands.")
 
 
 def main(argv: list[str] | None = None) -> None:

@@ -1,0 +1,22 @@
+From: Test User <test@example.com>
+Subject: Multipart alternative
+Date: Tue, 02 Jan 2024 10:30:00 -0500
+Message-ID: <msg11111@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="===============8656714820165905606=="
+
+--===============8656714820165905606==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+This is the plain text body.
+
+--===============8656714820165905606==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+<html><body><p>This is the <b>HTML</b> body.</p></body></html>
+
+--===============8656714820165905606==--

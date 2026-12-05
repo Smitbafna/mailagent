@@ -1,0 +1,35 @@
+From: Test User <test@example.com>
+Subject: Nested multipart email
+Date: Tue, 02 Jan 2024 10:30:00 -0500
+Message-ID: <msg33333@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============6352487013244387906=="
+
+--===============6352487013244387906==
+Content-Type: multipart/alternative;
+ boundary="===============3251872994790531734=="
+
+--===============3251872994790531734==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Plain text part.
+
+--===============3251872994790531734==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+<html><body><p>HTML content</p></body></html>
+
+--===============3251872994790531734==--
+
+--===============6352487013244387906==
+Content-Type: image/jpeg
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="photo.jpg"
+MIME-Version: 1.0
+
+SlBFRyBzaW11bGF0ZWQgZGF0YQ==
+
+--===============6352487013244387906==--

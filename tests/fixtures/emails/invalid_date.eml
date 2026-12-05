@@ -1,0 +1,6 @@
+From: Test User <test@example.com>
+Subject: Invalid date email
+Date: Not a valid date at all
+Message-ID: <msg55555@example.com>
+
+Body with invalid date.

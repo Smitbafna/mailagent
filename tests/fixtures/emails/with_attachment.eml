@@ -1,0 +1,22 @@
+From: Test User <test@example.com>
+Subject: Email with attachment
+Date: Tue, 02 Jan 2024 10:30:00 -0500
+Message-ID: <msg22222@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============1541429323999716586=="
+
+--===============1541429323999716586==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+This is the plain text body.
+
+--===============1541429323999716586==
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="document.png"
+MIME-Version: 1.0
+
+UE5HIHNpbXVsYXRlZCBkYXRh
+
+--===============1541429323999716586==--
