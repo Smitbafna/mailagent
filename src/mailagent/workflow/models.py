@@ -49,7 +49,9 @@ class ConditionSpec(BaseModel):
             return v
         valid = EmailClassification.URGENCY_LEVELS
         if v not in valid:
-            raise ValueError(msg)
+            raise ValueError(
+                f"Invalid urgency '{v}'. Must be one of: {', '.join(sorted(valid))}"
+            )
         return v
 
     @field_validator("category")
@@ -60,7 +62,9 @@ class ConditionSpec(BaseModel):
             return v
         valid = EmailClassification.CATEGORIES
         if v not in valid:
-            raise ValueError(msg)
+            raise ValueError(
+                f"Invalid category '{v}'. Must be one of: {', '.join(sorted(valid))}"
+            )
         return v
 
     @field_validator("labels")
@@ -70,8 +74,7 @@ class ConditionSpec(BaseModel):
         if v is None:
             return v
         if not isinstance(v, list):
-            msg = "Labels must be a list"
-            raise ValueError(msg)
+            raise TypeError("Labels must be a list")
         return v
 
 

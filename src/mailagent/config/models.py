@@ -6,6 +6,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from mailagent.workflow.models import Workflow
+
 
 class ProviderConfig(BaseModel):
     """Configuration for an email provider."""
@@ -24,6 +26,29 @@ class DefaultsConfig(BaseModel):
     """Default configuration values."""
 
     log_level: str = Field("INFO", description="Default log level for the application")
+    timeout_seconds: int = Field(30, description="Default timeout for API calls")
+    max_retries: int = Field(3, description="Maximum number of retry attempts")
+
+
+class ActionsConfig(BaseModel):
+    """Configuration for action execution."""
+
+    reply: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Configuration for reply action",
+    )
+    ignore: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Configuration for ignore action",
+    )
+    notify: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Configuration for notify action",
+    )
+    webhook: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Configuration for webhook action",
+    )
 
 
 class InboxConfig(BaseModel):
@@ -35,6 +60,10 @@ class InboxConfig(BaseModel):
         ..., description="Name of the provider responsible for this inbox"
     )
     enabled: bool = Field(True, description="Whether the inbox is active")
+    workflows: list[Workflow] = Field(
+        default_factory=list,
+        description="Ordered list of workflows to evaluate for this inbox",
+    )
 
 
 class SettingsConfig(BaseModel):
@@ -61,4 +90,8 @@ class MailagentConfig(BaseModel):
     settings: SettingsConfig = Field(
         default_factory=lambda: SettingsConfig(),
         description="Global application settings",
+    )
+    actions: ActionsConfig = Field(
+        default_factory=ActionsConfig,
+        description="Configuration for action execution",
     )

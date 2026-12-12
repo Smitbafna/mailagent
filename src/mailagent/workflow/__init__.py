@@ -9,8 +9,6 @@ configuration validation. Action execution belongs to a later milestone.
 
 from __future__ import annotations
 
-from typing import Any
-
 from mailagent.workflow.conditions import (
     evaluate_all,
     evaluate_any,

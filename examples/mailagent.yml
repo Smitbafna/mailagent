@@ -20,7 +20,66 @@ inboxes:
     path: ./maildir
     provider: openai
     enabled: true
+    workflows:
+      - name: urgent-work
+        enabled: true
+        conditions:
+          all:
+            - category: work
+            - urgency: high
+            - requires_reply: true
+        actions:
+          - type: reply
+            config:
+              reply_to: john.doe@example.com
+              subject_prefix: FWD:
+              template: |
+                Hi,
+
+                Thank you for your email regarding {{ subject }}.
+
+                Best regards,
+                mailagent
+
+      - name: newsletters
+        conditions:
+          all:
+            - category: newsletter
+        actions:
+          - type: ignore
+
+      - name: important-notify
+        conditions:
+          all:
+            - urgency: high
+        actions:
+          - type: notify
+            config:
+              destination: admin@example.com
+
+      - name: webhook-demo
+        conditions:
+          all:
+            - category: work
+        actions:
+          - type: webhook
+            config:
+              url: https://example.com/webhook
+              method: POST
+              timeout: 10
+              allow_http: false
 
 settings:
   timeout_seconds: 30
   max_retries: 3
+
+actions:
+  reply:
+    enabled: true
+  ignore:
+    enabled: true
+  notify:
+    enabled: true
+  webhook:
+    timeout: 10
+    allow_http: false

@@ -8,6 +8,7 @@ from mailagent.classification.engine import ClassificationEngine
 from mailagent.config.loader import load_config
 from mailagent.email.parser import parse_email
 from mailagent.logging import get_logger, init_logging
+from mailagent.providers.base import ProviderError
 from mailagent.workflow.engine import evaluate_workflows
 
 app = typer.Typer(
@@ -21,6 +22,22 @@ logger = get_logger(__name__)
 @app.command()
 def test(
     path: str = typer.Argument(..., help="Path to the .eml file to test"),
+    inbox: str | None = typer.Option(
+        None,
+        "--inbox",
+        "-i",
+        help="Name of the inbox to use (required if multiple inboxes are configured)",
+    ),
+    execute: bool = typer.Option(
+        False,
+        "--execute",
+        help="Execute the matched workflow's actions",
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Build actions but do not perform external side effects (SMTP, HTTP)",
+    ),
 ) -> None:
     """Test command: read and parse an EML file.
 
@@ -40,6 +57,15 @@ def test(
             typer.echo(f"Error: Failed to read file: {exc}", err=True)
             raise typer.Exit(code=1) from exc
 
+        # Load configuration (optional - if no config file exists, use empty config)
+        config = None
+        for config_path in ["config.yml", "./config.yml"]:
+            try:
+                config = load_config(config_path)
+                break
+            except FileNotFoundError:
+                continue
+
         # Parse the email
         try:
             email_data = parse_email(raw)
@@ -47,6 +73,79 @@ def test(
             logger.error("Failed to parse email", extra={"path": path})
             typer.echo(f"Error: Failed to parse email: {exc}", err=True)
             raise typer.Exit(code=1) from exc
+
+        # Resolve the applicable inbox
+        if config is None or len(config.inboxes) == 0:
+            # No configuration - use empty inboxes (no workflows will match)
+            selected_inbox_name = None
+            selected_inbox = None
+            inbox_names = []
+        else:
+            inbox_names = list(config.inboxes.keys())
+            if len(inbox_names) == 0:
+                typer.echo(
+                    "Error: No inboxes configured in the configuration file.", err=True
+                )
+                raise typer.Exit(code=1)
+            elif len(inbox_names) == 1:
+                selected_inbox_name = inbox_names[0]
+                if inbox is not None and inbox != selected_inbox_name:
+                    typer.echo(
+                        f"Error: Only one inbox '{selected_inbox_name}' is configured, but "
+                        f"--inbox {inbox} was specified.",
+                        err=True,
+                    )
+                    raise typer.Exit(code=1)
+            else:
+                # Multiple inboxes configured; --inbox is required
+                if inbox is None:
+                    typer.echo(
+                        f"Error: Multiple inboxes are configured: {', '.join(inbox_names)}. "
+                        f"Use --inbox NAME to select one.",
+                        err=True,
+                    )
+                    raise typer.Exit(code=1)
+                if inbox not in inbox_names:
+                    typer.echo(
+                        f"Error: Inbox '{inbox}' not found. Available inboxes: {', '.join(inbox_names)}",
+                        err=True,
+                    )
+                    raise typer.Exit(code=1)
+                selected_inbox_name = inbox
+
+            selected_inbox = config.inboxes[selected_inbox_name]
+        if len(inbox_names) == 0:
+            typer.echo(
+                "Error: No inboxes configured in the configuration file.", err=True
+            )
+            raise typer.Exit(code=1)
+        elif len(inbox_names) == 1:
+            selected_inbox_name = inbox_names[0]
+            if inbox is not None and inbox != selected_inbox_name:
+                typer.echo(
+                    f"Error: Only one inbox '{selected_inbox_name}' is configured, but "
+                    f"--inbox {inbox} was specified.",
+                    err=True,
+                )
+                raise typer.Exit(code=1)
+        else:
+            # Multiple inboxes configured; --inbox is required
+            if inbox is None:
+                typer.echo(
+                    f"Error: Multiple inboxes are configured: {', '.join(inbox_names)}. "
+                    f"Use --inbox NAME to select one.",
+                    err=True,
+                )
+                raise typer.Exit(code=1)
+            if inbox not in inbox_names:
+                typer.echo(
+                    f"Error: Inbox '{inbox}' not found. Available inboxes: {', '.join(inbox_names)}",
+                    err=True,
+                )
+                raise typer.Exit(code=1)
+            selected_inbox_name = inbox
+
+        selected_inbox = config.inboxes[selected_inbox_name]
 
         # Print human-readable summary
         typer.echo(f"From: {email_data.sender or 'Unknown'}")
@@ -77,7 +176,7 @@ def test(
             classify_result = engine.classify(email_data)
             classification_source = classify_result.source
 
-            # Evaluate workflows - load from config if available, otherwise empty
+            # Evaluate workflows from the selected inbox
             try:
                 from mailagent.classification.models import EmailClassification
 
@@ -92,12 +191,20 @@ def test(
                     labels=classify_result.classification.labels,
                 )
 
-                # For now, use empty workflow list - proper integration requires
-                # loading inbox config which is beyond M3 scope for now
-                workflow_result = evaluate_workflows([], email_data, classification)
-                workflow_match_info = workflow_result
-            except Exception as exc:
-                logger.warning("Workflow evaluation failed: %s", exc)
+                # Evaluate workflows from the selected inbox (empty if no config)
+                workflows = (
+                    selected_inbox.workflows if selected_inbox is not None else []
+                )
+                try:
+                    workflow_result = evaluate_workflows(
+                        workflows, email_data, classification, classification_source
+                    )
+                    workflow_match_info = workflow_result
+                except (ValueError, TypeError) as exc:
+                    logger.warning("Workflow evaluation failed: %s", exc)
+                    workflow_match_info = None
+            except (ProviderError, TypeError) as exc:
+                logger.warning("Classification or config failed: %s", exc)
                 workflow_match_info = None
 
             # Print classification results

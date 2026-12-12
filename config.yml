@@ -1,0 +1,21 @@
+providers: {}
+defaults: {}
+inboxes:
+  test:
+    name: Test Inbox
+    path: ./maildir
+    provider: openai
+    enabled: true
+settings:
+  timeout_seconds: 30
+  max_retries: 3
+actions:
+  reply:
+    enabled: true
+  ignore:
+    enabled: true
+  notify:
+    enabled: true
+  webhook:
+    timeout: 10
+    allow_http: false
